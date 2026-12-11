@@ -1,15 +1,16 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-import { UseFormRegister, FieldErrors, UseFieldArrayReturn } from "react-hook-form";
+import { Control, UseFormRegister, FieldErrors, UseFieldArrayReturn } from "react-hook-form";
 import { FormValues } from "../types";
+import { RichTextFormField } from "../components/RichTextFormField";
 
 // LanguagesStep Component
 interface LanguagesStepProps {
   register: UseFormRegister<FormValues>;
+  control: Control<FormValues>;
   errors: FieldErrors<FormValues>;
   fields: UseFieldArrayReturn<FormValues, "languages">["fields"];
   append: UseFieldArrayReturn<FormValues, "languages">["append"];
@@ -18,6 +19,7 @@ interface LanguagesStepProps {
 
 export const LanguagesStep: React.FC<LanguagesStepProps> = ({
   register,
+  control,
   errors,
   fields,
   append,
@@ -42,7 +44,7 @@ export const LanguagesStep: React.FC<LanguagesStepProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Language</Label>
-              <Input {...register(`languages.${index}.language`)} />
+              <RichTextFormField control={control} name={`languages.${index}.language`} placeholder="Language" />
               {errors.languages?.[index]?.language && (
                 <p className="text-destructive text-sm">
                   {errors.languages[index]?.language?.message}

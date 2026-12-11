@@ -37,7 +37,7 @@ async function launch(): Promise<Browser | BrowserCore> {
     });
 }
 
-async function renderPdf(payload: PdfPayload) {
+async function renderPdf(payload: PdfPayload, baseUrl: string) {
     const browser = await launch();
     let pageError: Error | null = null;
     try {
@@ -62,7 +62,7 @@ async function renderPdf(payload: PdfPayload) {
         }, payload as Record<string, unknown>);
 
         const fontParam = payload.fontFamily ? `?fontFamily=${encodeURIComponent(payload.fontFamily)}` : '';
-        await page.goto(`${process.env.BASE_URL}/resume/download${fontParam}`, {
+        await page.goto(new URL(`/resume/download${fontParam}`, baseUrl).toString(), {
             waitUntil: "networkidle0",
         });
 
@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
         if (!payload?.data) {
             return NextResponse.json({ message: "No resume data provided" }, { status: 400 });
         }
-        return pdfResponse(await renderPdf(payload));
+        return pdfResponse(await renderPdf(payload, request.nextUrl.origin));
     } catch (error: any) {
         console.error("PDF generation error:", error);
         return NextResponse.json({ 
@@ -141,7 +141,7 @@ export async function GET(request: NextRequest) {
             showPhoto: searchParams.get("showPhoto") || undefined,
             pageFormat: searchParams.get("pageFormat") || undefined,
         };
-        return pdfResponse(await renderPdf(payload));
+        return pdfResponse(await renderPdf(payload, request.nextUrl.origin));
     } catch (error) {
         console.error("PDF generation error:", error);
         return NextResponse.json({ message: "Error generating PDF" }, { status: 500 });

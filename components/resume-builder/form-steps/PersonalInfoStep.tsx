@@ -1,24 +1,27 @@
-import { UseFormRegister, FieldErrors } from "react-hook-form";
+import { UseFormRegister, FieldErrors, Control } from "react-hook-form";
 import { PhoneInputComponent } from "../components/PhoneInput";
 import { FormValues } from "../types";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { RichTextFormField } from "../components/RichTextFormField";
 
 // PersonalInfoStep Component
 interface PersonalInfoStepProps {
     register: UseFormRegister<FormValues>;
+    control: Control<FormValues>;
     errors: FieldErrors<FormValues>;
   }
   
   export const PersonalInfoStep: React.FC<PersonalInfoStepProps> = ({
     register,
+    control,
     errors
   }) => {
     return (
       <div className="space-y-6">
         <div className="space-y-2">
           <Label>Full Name</Label>
-          <Input {...register("personalDetails.fullName")} className="w-full" />
+          <RichTextFormField control={control} name="personalDetails.fullName" placeholder="Full name" />
           {errors.personalDetails?.fullName && 
             <p className="text-destructive text-sm">{errors.personalDetails.fullName.message}</p>}
         </div>
@@ -55,7 +58,7 @@ interface PersonalInfoStepProps {
   
         <div className="space-y-2">
           <Label>Location</Label>
-          <Input {...register("personalDetails.location")} className="w-full" />
+          <RichTextFormField control={control} name="personalDetails.location" placeholder="Location" />
           {errors.personalDetails?.location && 
             <p className="text-destructive text-sm">{errors.personalDetails.location.message}</p>}
         </div>

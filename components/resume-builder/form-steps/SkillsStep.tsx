@@ -1,12 +1,12 @@
 import { Card } from "@/components/ui/card";
-import { UseFormRegister, FieldErrors, UseFieldArrayReturn, UseFormWatch } from "react-hook-form";
+import { Control, FieldErrors, UseFieldArrayReturn, UseFormWatch } from "react-hook-form";
 import { FormValues } from "../types";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
+import { RichTextFormField } from "../components/RichTextFormField";
 
 interface SkillsStepProps {
-  register: UseFormRegister<FormValues>;
+  control: Control<FormValues>;
   errors: FieldErrors<FormValues>;
   fields: UseFieldArrayReturn<FormValues, "skills">["fields"];
   append: UseFieldArrayReturn<FormValues, "skills">["append"];
@@ -15,7 +15,7 @@ interface SkillsStepProps {
 }
 
 export const SkillsStep: React.FC<SkillsStepProps> = ({
-  register,
+  control,
   errors,
   fields,
   append,
@@ -50,7 +50,7 @@ export const SkillsStep: React.FC<SkillsStepProps> = ({
                 {/* Individual schema */}
                 <div className="space-y-2">
                   <Label>Skill</Label>
-                  <Input {...register(`skills.${index}.skill`)} placeholder="e.g. Communication, Leadership" />
+                  <RichTextFormField control={control} name={`skills.${index}.skill`} placeholder="e.g. Communication, Leadership" />
                   {errors.skills?.[index]?.skill && (
                     <p className="text-destructive text-sm">
                       {errors.skills[index]?.skill?.message}
@@ -63,7 +63,7 @@ export const SkillsStep: React.FC<SkillsStepProps> = ({
                 {/* Group schema */}
                 <div className="space-y-2">
                   <Label>Category Name</Label>
-                  <Input {...register(`skills.${index}.category`)} placeholder="e.g. Web Dev" />
+                  <RichTextFormField control={control} name={`skills.${index}.category`} placeholder="e.g. Web Dev" />
                   {errors.skills?.[index]?.category && (
                     <p className="text-destructive text-sm">
                       {errors.skills[index]?.category?.message}
@@ -72,10 +72,7 @@ export const SkillsStep: React.FC<SkillsStepProps> = ({
                 </div>
                 <div className="space-y-2">
                   <Label>Skills (comma-separated)</Label>
-                  <Input
-                    placeholder="e.g. HTML, CSS, JavaScript"
-                    {...register(`skills.${index}.skills`)}
-                  />
+                  <RichTextFormField control={control} name={`skills.${index}.skills`} placeholder="e.g. HTML, CSS, JavaScript" />
                   {errors.skills?.[index]?.skills && (
                     <p className="text-destructive text-sm">
                       {errors.skills[index]?.skills?.message}

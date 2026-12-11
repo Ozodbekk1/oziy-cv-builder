@@ -1,12 +1,12 @@
 import { Card } from "@/components/ui/card";
-import { UseFormRegister, FieldErrors, UseFieldArrayReturn, Controller, Control, UseFormSetValue } from "react-hook-form";
+import { UseFormRegister, FieldErrors, UseFieldArrayReturn, Control, UseFormSetValue } from "react-hook-form";
 import DatePickerComponent from "../components/DatePicker";
 import { FormValues } from "../types";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import React from "react";
 import { InstituitionInputComponent } from "@/components/resume-builder/components/InstituitionInput";
+import { RichTextFormField } from "../components/RichTextFormField";
 
 // EducationStep Component
 interface EducationStepProps {
@@ -47,25 +47,19 @@ export const EducationStep: React.FC<EducationStepProps> = ({
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Degree</Label>
-              <Input {...register(`education.${index}.degree`)} />
+              <RichTextFormField control={control} name={`education.${index}.degree`} placeholder="Degree" />
               {errors.education?.[index]?.degree &&
                 <p className="text-destructive text-sm">{errors.education[index]?.degree?.message}</p>}
             </div>
 
-            <InstituitionInputComponent register={register} setValue={setValue} errors={errors} index={index} />
+            <InstituitionInputComponent control={control} setValue={setValue} errors={errors} index={index} />
 
             <div className="space-y-2">
               <Label>Location</Label>
-              <Controller
-                name={`education.${index}.location`}
+              <RichTextFormField
                 control={control}
-                defaultValue=""
-                render={({ field }) => (
-                  <Input
-                    {...field}
-                    placeholder="Location will be auto-filled when selecting institution"
-                  />
-                )}
+                name={`education.${index}.location`}
+                placeholder="Location will be auto-filled when selecting institution"
               />
             </div>
 
@@ -93,7 +87,11 @@ export const EducationStep: React.FC<EducationStepProps> = ({
 
             <div className="space-y-2">
               <Label>Description</Label>
-              <Input {...register(`education.${index}.description`)} placeholder='GPA: 9.0/10' />
+              <RichTextFormField
+                control={control}
+                name={`education.${index}.description`}
+                placeholder="GPA: 9.0/10"
+              />
             </div>
           </div>
         </Card>

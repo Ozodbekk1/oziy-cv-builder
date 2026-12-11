@@ -26,6 +26,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Code2,
+  FileJson,
   FileUp,
   Loader2,
   PenLine,
@@ -35,20 +36,25 @@ import {
 import { FaLinkedin } from 'react-icons/fa6';
 import type { ResumeData } from '@/components/resume/templates/types';
 import { saveLocalResume } from '@/lib/localResumes';
+import { parseResumeJson } from '@/lib/resumeJson';
 
 type Mode = 'choose' | 'import' | 'template';
-type ImportTab = 'pdf' | 'linkedin';
+type ImportTab = 'pdf' | 'linkedin' | 'json';
+
+const SAMPLE_RESUME_JSON = JSON.stringify(MOCK_RESUME, null, 2);
 
 export default function CreateResumePage() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const jsonFileInputRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>('choose');
   const [tab, setTab] = useState<ImportTab>('pdf');
   const [busy, setBusy] = useState<null | 'scratch' | 'import' | 'create'>(null);
   const [dragging, setDragging] = useState(false);
   const [linkedinUrl, setLinkedinUrl] = useState('');
+  const [jsonText, setJsonText] = useState('');
   const [pendingData, setPendingData] = useState<ResumeData | null>(null);
   const [pendingTitle, setPendingTitle] = useState<string>('');
   const [importProgress, setImportProgress] = useState(0);
@@ -227,6 +233,45 @@ export default function CreateResumePage() {
     }
   };
 
+  const handleImportJson = () => {
+    try {
+      const data = parseResumeJson(jsonText);
+      const title = data.jobTitle || data.personalDetails.fullName || 'Imported Resume';
+      setPendingData(data);
+      setPendingTitle(title);
+      setMode('template');
+    } catch (error) {
+      toast({
+        title: 'Could not import JSON',
+        description: error instanceof Error ? error.message : 'Check the JSON format and try again.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleJsonFile = async (file: File) => {
+    try {
+      setJsonText(await file.text());
+    } catch (error) {
+      console.error('[resume-create] Failed to read JSON file:', error);
+      toast({
+        title: 'Could not read JSON file',
+        description: error instanceof Error ? error.message : 'Choose another JSON file and try again.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const downloadSampleJson = () => {
+    const blob = new Blob([SAMPLE_RESUME_JSON], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'sample-resume.json';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  };
+
   if (status === 'loading') {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
@@ -353,8 +398,8 @@ export default function CreateResumePage() {
                       <Sparkles className="h-4 w-4 text-violet-500" />
                     </h2>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Bring in a PDF resume or your LinkedIn profile. AI fills everything
-                      in for you.
+                      Import a PDF, LinkedIn profile, or structured JSON, then edit the
+                      result in the resume editor.
                     </p>
                   </div>
                   <Button variant="ghost" className="mt-auto gap-1 group-hover:text-violet-600">
@@ -547,6 +592,15 @@ export default function CreateResumePage() {
                       >
                         <FaLinkedin className="h-4 w-4" /> LinkedIn
                       </button>
+                      <button
+                        onClick={() => !importing && setTab('json')}
+                        disabled={importing}
+                        className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                          tab === 'json' ? 'bg-slate-700 text-white' : 'bg-muted hover:bg-muted/70'
+                        }`}
+                      >
+                        <FileJson className="h-4 w-4" /> JSON
+                      </button>
                     </div>
 
                     <div>
@@ -583,8 +637,70 @@ export default function CreateResumePage() {
                               Resume PDF tab (Profile → More → Save to PDF).
                             </p>
                           </div>
-                        ) : (
+                        ) : tab === 'pdf' ? (
                           <Dropzone />
+                        ) : (
+                          <div className="space-y-4">
+                            <div>
+                              <label htmlFor="resume-json" className="text-sm font-medium">
+                                Paste your resume JSON
+                              </label>
+                              <textarea
+                                id="resume-json"
+                                value={jsonText}
+                                onChange={(e) => setJsonText(e.target.value)}
+                                disabled={busy !== null}
+                                placeholder={'{\n  "personalDetails": {\n    "fullName": "Your Name",\n    "email": "you@example.com"\n  },\n  "jobTitle": "Your Job Title"\n}'}
+                                spellCheck={false}
+                                className="mt-2 min-h-64 w-full resize-y rounded-lg border bg-background p-3 font-mono text-xs leading-5 outline-none focus:border-primary disabled:opacity-60"
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => jsonFileInputRef.current?.click()}
+                                disabled={busy !== null}
+                              >
+                                Choose JSON file
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setJsonText(SAMPLE_RESUME_JSON)}
+                                disabled={busy !== null}
+                              >
+                                Load sample CV
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={downloadSampleJson}
+                                disabled={busy !== null}
+                              >
+                                Download sample JSON
+                              </Button>
+                              <Button
+                                type="button"
+                                onClick={handleImportJson}
+                                disabled={busy !== null || !jsonText.trim()}
+                              >
+                                Import JSON
+                              </Button>
+                            </div>
+                            <details className="rounded-lg border bg-muted/30 p-3">
+                              <summary className="cursor-pointer text-sm font-medium">
+                                View sample JSON format
+                              </summary>
+                              <pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md bg-background p-3 font-mono text-xs leading-5">
+                                {SAMPLE_RESUME_JSON}
+                              </pre>
+                            </details>
+                            <p className="text-xs text-muted-foreground">
+                              Import opens the template picker. Choose a design, then edit any
+                              fields and download the finished CV as a PDF.
+                            </p>
+                          </div>
                         )}
                       </motion.div>
                     </div>
@@ -604,6 +720,17 @@ export default function CreateResumePage() {
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) handleImportFile(file);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={jsonFileInputRef}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void handleJsonFile(file);
           e.target.value = '';
         }}
       />

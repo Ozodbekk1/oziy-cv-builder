@@ -1,13 +1,12 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-
-import { UseFormRegister, FieldErrors, UseFieldArrayReturn } from "react-hook-form";
+import { Control, FieldErrors, UseFieldArrayReturn } from "react-hook-form";
 import { FormValues } from "../types";
+import { RichTextFormField } from "../components/RichTextFormField";
 
 interface CustomSectionsStepProps {
-  register: UseFormRegister<FormValues>;
+  control: Control<FormValues>;
   errors: FieldErrors<FormValues>;
   fields: UseFieldArrayReturn<FormValues, "customSections">["fields"];
   append: UseFieldArrayReturn<FormValues, "customSections">["append"];
@@ -15,7 +14,7 @@ interface CustomSectionsStepProps {
 }
 
 export const CustomSectionsStep = ({
-  register,
+  control,
   errors,
   fields,
   append,
@@ -42,8 +41,10 @@ export const CustomSectionsStep = ({
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Section Title</Label>
-              <Input
-                {...register(`customSections.${index}.sectionTitle`)}
+              <RichTextFormField
+                control={control}
+                name={`customSections.${index}.sectionTitle`}
+                placeholder="Section title"
               />
               {errors.certifications?.[index]?.certificationName && (
                 <p className="text-destructive text-sm">
@@ -54,8 +55,12 @@ export const CustomSectionsStep = ({
 
             <div className="space-y-2">
               <Label>Content</Label>
-              <Input
-                {...register(`customSections.${index}.content`)}
+              <RichTextFormField
+                control={control}
+                name={`customSections.${index}.content`}
+                placeholder="Content"
+                minHeight="min-h-[100px]"
+                multiline
               />
               {errors.certifications?.[index]?.issuingOrganization && (
                 <p className="text-destructive text-sm">

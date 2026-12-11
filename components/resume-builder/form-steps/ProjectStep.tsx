@@ -1,14 +1,15 @@
 import { Card } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { UseFormRegister, FieldErrors, UseFieldArrayReturn } from "react-hook-form";
+import { Control, UseFormRegister, FieldErrors, UseFieldArrayReturn } from "react-hook-form";
 import { FormValues } from "../types";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { RichTextFormField } from "../components/RichTextFormField";
 
 // ProjectsStep Component
 interface ProjectsStepProps {
   register: UseFormRegister<FormValues>;
+  control: Control<FormValues>;
   errors: FieldErrors<FormValues>;
   fields: UseFieldArrayReturn<FormValues, "projects">["fields"];
   append: UseFieldArrayReturn<FormValues, "projects">["append"];
@@ -17,6 +18,7 @@ interface ProjectsStepProps {
 
 export const ProjectsStep: React.FC<ProjectsStepProps> = ({
     register,
+    control,
     errors,
     fields,
     append,
@@ -41,16 +43,18 @@ export const ProjectsStep: React.FC<ProjectsStepProps> = ({
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Project Name</Label>
-                <Input {...register(`projects.${index}.projectName`)} />
+                <RichTextFormField control={control} name={`projects.${index}.projectName`} placeholder="Project name" />
                 {errors.projects?.[index]?.projectName && 
                   <p className="text-destructive text-sm">{errors.projects[index]?.projectName?.message}</p>}
               </div>
   
               <div className="space-y-2">
                 <Label>Description</Label>
-                <Textarea 
-                  {...register(`projects.${index}.description`)}
-                  className="min-h-[100px]"
+                <RichTextFormField
+                  control={control}
+                  name={`projects.${index}.description`}
+                  minHeight="min-h-[100px]"
+                  multiline
                 />
                 {errors.projects?.[index]?.description && 
                   <p className="text-destructive text-sm">{errors.projects[index]?.description?.message}</p>}

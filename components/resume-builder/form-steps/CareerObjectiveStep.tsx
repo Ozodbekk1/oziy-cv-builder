@@ -1,21 +1,23 @@
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@radix-ui/react-dropdown-menu";
-import { UseFormRegister, FieldErrors } from "react-hook-form";
+import { Control, FieldErrors } from "react-hook-form";
 import { FormValues } from "../types";
+import { RichTextFormField } from "../components/RichTextFormField";
 
 interface CareerObjectiveStepProps {
-    register: UseFormRegister<FormValues>;
+    control: Control<FormValues>;
     errors: FieldErrors<FormValues>;
 }
-export const CareerObjectiveStep: React.FC<CareerObjectiveStepProps> = ({ register, errors }) => {
+export const CareerObjectiveStep: React.FC<CareerObjectiveStepProps> = ({ control, errors }) => {
     return(
         <div className="space-y-4">
         <div className="space-y-2">
           <Label>Career Objective</Label>
-          <Textarea 
-            {...register("objective")} 
-            className="min-h-[200px]"
+          <RichTextFormField
+            control={control}
+            name="objective"
             placeholder="Write a brief summary of your career objectives..."
+            minHeight="min-h-[200px]"
+            multiline
           />
           {errors.objective && 
             <p className="text-destructive text-sm">{errors.objective.message}</p>}

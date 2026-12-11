@@ -1,15 +1,15 @@
 import { Card } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { UseFormRegister, FieldErrors, UseFieldArrayReturn } from "react-hook-form";
+import { Control, UseFormRegister, FieldErrors, UseFieldArrayReturn } from "react-hook-form";
 import DatePickerComponent from "../components/DatePicker";
 import { FormValues } from "../types";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
+import { RichTextFormField } from "../components/RichTextFormField";
 
 // WorkExperienceStep Component
 interface WorkExperienceStepProps {
     register: UseFormRegister<FormValues>;
+    control: Control<FormValues>;
     errors: FieldErrors<FormValues>;
     fields: UseFieldArrayReturn<FormValues, "workExperience">["fields"];
     append: UseFieldArrayReturn<FormValues, "workExperience">["append"];
@@ -18,6 +18,7 @@ interface WorkExperienceStepProps {
   
   export const WorkExperienceStep: React.FC<WorkExperienceStepProps> = ({
     register,
+    control,
     errors,
     fields,
     append,
@@ -42,21 +43,21 @@ interface WorkExperienceStepProps {
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Job Title</Label>
-                <Input {...register(`workExperience.${index}.jobTitle`)} />
+                <RichTextFormField control={control} name={`workExperience.${index}.jobTitle`} placeholder="Job title" />
                 {errors.workExperience?.[index]?.jobTitle && 
                   <p className="text-destructive text-sm">{errors.workExperience[index]?.jobTitle?.message}</p>}
               </div>
   
               <div className="space-y-2">
                 <Label>Company Name</Label>
-                <Input {...register(`workExperience.${index}.companyName`)} />
+                <RichTextFormField control={control} name={`workExperience.${index}.companyName`} placeholder="Company name" />
                 {errors.workExperience?.[index]?.companyName && 
                   <p className="text-destructive text-sm">{errors.workExperience[index]?.companyName?.message}</p>}
               </div>
   
               <div className="space-y-2">
                 <Label>Location</Label>
-                <Input {...register(`workExperience.${index}.location`)} />
+                <RichTextFormField control={control} name={`workExperience.${index}.location`} placeholder="Location" />
               </div>
   
               <div className="space-y-2">
@@ -79,9 +80,11 @@ interface WorkExperienceStepProps {
   
               <div className="space-y-2">
                 <Label>Job Description</Label>
-                <Textarea 
-                  {...register(`workExperience.${index}.description`)}
-                  className="min-h-[100px]"
+                <RichTextFormField
+                  control={control}
+                  name={`workExperience.${index}.description`}
+                  minHeight="min-h-[100px]"
+                  multiline
                 />
               </div>
             </div>

@@ -7,7 +7,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { Bold, Italic, List, Loader2, RotateCcw, Sparkles, Camera, X, Calendar } from 'lucide-react';
+import { Bold, Italic, Link as LinkIcon, List, Loader2, RotateCcw, Sparkles, Camera, X, Calendar } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -15,7 +15,83 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 /* ---------------------------------- markdown ---------------------------------- */
 
 const escapeHtml = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+function normalizeLinkUrl(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const candidate = /^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const url = new URL(candidate);
+    return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function formatInlineMarkdown(text: string, editable = false): string {
+  const formatText = (value: string) => {
+    let escaped = escapeHtml(value);
+    escaped = escaped.replace(/\*\*(.*?)\*\*/g, editable ? '<b>$1</b>' : '<strong>$1</strong>');
+    escaped = escaped.replace(/\*([^*]+)\*/g, editable ? '<i>$1</i>' : '<em>$1</em>');
+    return escaped;
+  };
+  const links: { token: string; html: string }[] = [];
+  const linkPattern = /\[([^\]]+)\]\(([^)]+)\)/g;
+  const textWithLinkTokens = text.replace(linkPattern, (markdown, label: string, url: string) => {
+    const href = normalizeLinkUrl(url);
+    if (!href) return markdown;
+    const token = `\u0000resume-link-${links.length}\u0000`;
+    const target = editable ? '' : ' target="_blank" rel="noopener noreferrer"';
+    links.push({
+      token,
+      html: `<a href="${escapeHtml(href)}"${target}>${formatText(label)}</a>`,
+    });
+    return token;
+  });
+  let html = formatText(textWithLinkTokens);
+  for (const link of links) html = html.replace(link.token, link.html);
+  return html;
+}
+
+function addLinkToEditor(editor: HTMLElement, onCommit: () => void) {
+  const selection = window.getSelection();
+  const savedRange =
+    selection?.rangeCount && editor.contains(selection.getRangeAt(0).commonAncestorContainer)
+      ? selection.getRangeAt(0).cloneRange()
+      : null;
+  const selectedText = selection?.toString() || '';
+  const linkText = selectedText || window.prompt('Text to display for the link');
+  if (!linkText) return;
+  const enteredUrl = window.prompt('Enter the link URL');
+  if (enteredUrl === null) return;
+  const href = normalizeLinkUrl(enteredUrl);
+  if (!href) {
+    window.alert('Enter a valid http, https, or mailto URL.');
+    return;
+  }
+
+  editor.focus();
+  if (savedRange && selection) {
+    selection.removeAllRanges();
+    selection.addRange(savedRange);
+  }
+  if (selectedText) {
+    document.execCommand('createLink', false, href);
+  } else {
+    document.execCommand(
+      'insertHTML',
+      false,
+      `<a href="${escapeHtml(href)}">${escapeHtml(linkText)}</a>`
+    );
+  }
+  onCommit();
+}
 
 /** Parse markdown into individual formatted HTML lines. */
 export function markdownToLines(md: string): string[] {
@@ -23,33 +99,16 @@ export function markdownToLines(md: string): string[] {
   return md
     .split('\n')
     .map((line) => {
-      let l = escapeHtml(line);
-      // bold before italic so ** isn't matched as two single-* italics
-      l = l.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-      l = l.replace(/\*([^*]+)\*/g, '<em>$1</em>');
       if (/^\s*-\s/.test(line)) {
-        l = `• ${l.replace(/^\s*-\s/, '')}`;
+        return `• ${formatInlineMarkdown(line.replace(/^\s*-\s/, ''))}`;
       }
-      return l;
+      return formatInlineMarkdown(line);
     });
 }
 
-/** Render the app's markdown subset (bold + "- " bullets) as read-only HTML. */
+/** Render the supported markdown subset as read-only HTML. */
 export function markdownToHtml(md: string): string {
-  if (!md) return '';
-  return md
-    .split('\n')
-    .map((line) => {
-      let l = escapeHtml(line);
-      // bold before italic so ** isn't matched as two single-* italics
-      l = l.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-      l = l.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-      if (/^\s*-\s/.test(line)) {
-        l = `• ${l.replace(/^\s*-\s/, '')}`;
-      }
-      return l;
-    })
-    .join('<br/>');
+  return markdownToLines(md).join('<br/>');
 }
 
 /** Markdown → editable HTML (one div per line so contentEditable behaves). */
@@ -57,13 +116,16 @@ function mdToEditableHtml(md: string): string {
   return (md || '')
     .split('\n')
     .map((line) => {
-      let l = escapeHtml(line);
-      l = l.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
-      l = l.replace(/\*([^*]+)\*/g, '<i>$1</i>');
-      if (/^\s*-\s/.test(line)) l = '• ' + l.replace(/^\s*-\s/, '');
-      return `<div>${l || '<br>'}</div>`;
+      const content = /^\s*-\s/.test(line)
+        ? `• ${formatInlineMarkdown(line.replace(/^\s*-\s/, ''), true)}`
+        : formatInlineMarkdown(line, true);
+      return `<div>${content || '<br>'}</div>`;
     })
     .join('');
+}
+
+function mdToInlineEditableHtml(md: string): string {
+  return (md || '').split('\n').map((line) => formatInlineMarkdown(line, true)).join('<br>');
 }
 
 /** Editable HTML → markdown (b/strong → **, i/em → *, block elements → newlines, • → "- "). */
@@ -79,6 +141,10 @@ function editableHtmlToMd(el: HTMLElement): string {
       case 'I':
       case 'EM':
         return inner ? `*${inner}*` : '';
+      case 'A': {
+        const href = normalizeLinkUrl(e.getAttribute('href') || '');
+        return href && inner ? `[${inner}](${href})` : inner;
+      }
       case 'BR':
         return '';
       case 'DIV':
@@ -109,7 +175,7 @@ interface InlineTextProps {
   ariaLabel?: string;
 }
 
-/** Single-line seamless inline editor. Uncontrolled contentEditable so the caret never jumps. */
+/** Single-line inline editor with formatting controls and an uninterrupted caret. */
 export function InlineText({
   value,
   onCommit,
@@ -119,42 +185,97 @@ export function InlineText({
   ariaLabel,
 }: InlineTextProps) {
   const ref = useRef<HTMLSpanElement>(null);
+  const [focused, setFocused] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
-    if (el && document.activeElement !== el && el.innerText !== (value || '')) {
-      el.innerText = value || '';
+    const next = mdToInlineEditableHtml(value);
+    if (el && document.activeElement !== el && el.innerHTML !== next) {
+      el.innerHTML = next;
     }
   }, [value]);
 
   return (
-    <span
-      ref={ref}
-      contentEditable
-      suppressContentEditableWarning
-      role="textbox"
-      aria-label={ariaLabel}
-      data-placeholder={placeholder || ariaLabel}
-      spellCheck={false}
-      className={cn(
-        'inline-block min-w-0 max-w-full cursor-text rounded-sm outline-none break-words',
-        'transition-colors hover:bg-black/[0.04] focus:bg-emerald-50/80 focus:ring-1 focus:ring-emerald-300',
-        'empty:before:content-[attr(data-placeholder)] empty:before:text-gray-400/90 empty:before:pointer-events-none',
-        className
+    <div className="relative inline-block min-w-0 max-w-full">
+      {focused && (
+        <div
+          className="absolute -top-9 left-0 z-30 flex items-center gap-0.5 rounded-lg border bg-white p-1 shadow-lg print:hidden"
+          contentEditable={false}
+        >
+          <button
+            type="button"
+            aria-label="Bold"
+            title="Bold (Ctrl+B)"
+            className="rounded p-1 text-gray-600 hover:bg-gray-100"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              document.execCommand('bold');
+              if (ref.current) onCommit(editableHtmlToMd(ref.current));
+            }}
+          >
+            <Bold className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Italic"
+            title="Italic (Ctrl+I)"
+            className="rounded p-1 text-gray-600 hover:bg-gray-100"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              document.execCommand('italic');
+              if (ref.current) onCommit(editableHtmlToMd(ref.current));
+            }}
+          >
+            <Italic className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Add link"
+            title="Add link"
+            className="rounded p-1 text-gray-600 hover:bg-gray-100"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              if (ref.current) {
+                addLinkToEditor(ref.current, () => {
+                  if (ref.current) onCommit(editableHtmlToMd(ref.current));
+                });
+              }
+            }}
+          >
+            <LinkIcon className="h-3.5 w-3.5" />
+          </button>
+        </div>
       )}
-      style={style}
-      onInput={(e) => onCommit((e.target as HTMLElement).innerText.replace(/\n/g, ' '))}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
+      <span
+        ref={ref}
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-label={ariaLabel}
+        data-placeholder={placeholder || ariaLabel}
+        spellCheck={false}
+        className={cn(
+          'inline-block min-w-0 max-w-full cursor-text rounded-sm outline-none break-words',
+          'transition-colors hover:bg-black/[0.04] focus:bg-emerald-50/80 focus:ring-1 focus:ring-emerald-300',
+          'empty:before:content-[attr(data-placeholder)] empty:before:text-gray-400/90 empty:before:pointer-events-none',
+          className
+        )}
+        style={style}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onInput={(e) => onCommit(editableHtmlToMd(e.currentTarget))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            (e.target as HTMLElement).blur();
+          }
+        }}
+        onPaste={(e) => {
           e.preventDefault();
-          (e.target as HTMLElement).blur();
-        }
-      }}
-      onPaste={(e) => {
-        e.preventDefault();
-        document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
-      }}
-    />
+          document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+        }}
+      />
+    </div>
   );
 }
 
@@ -439,12 +560,13 @@ interface RichTextProps {
   style?: CSSProperties;
   placeholder?: string;
   ariaLabel?: string;
+  showBullets?: boolean;
+  showEnhance?: boolean;
 }
 
 /**
- * Multiline WYSIWYG editor for descriptions. Bold/italic render live, "- " lines
- * render as bullets, and a floating toolbar (bold / italic / bullet / AI enhance /
- * undo) appears on focus.
+ * Multiline WYSIWYG editor for resume text, with Markdown-backed formatting and
+ * a floating toolbar for bold, italic, links, bullets, and AI enhancement.
  */
 export function RichText({
   value,
@@ -453,6 +575,8 @@ export function RichText({
   style,
   placeholder,
   ariaLabel,
+  showBullets = true,
+  showEnhance = true,
 }: RichTextProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState(false);
@@ -546,34 +670,42 @@ export function RichText({
               document.execCommand('italic');
               commit();
             }, 'Italic (Ctrl+I)')}
-            {toolbarButton(<List className="h-3.5 w-3.5" />, () => {
-              document.execCommand('insertText', false, '• ');
-              commit();
-            }, 'Bullet')}
-            <div className="mx-0.5 h-4 w-px bg-gray-200" />
-            {toolbarButton(
-              enhancing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <>
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span className="text-xs font-medium">Enhance</span>
-                </>
-              ),
-              handleEnhance,
-              'Enhance with AI',
-              'text-violet-600 hover:bg-violet-50 hover:text-violet-700'
+            {toolbarButton(<LinkIcon className="h-3.5 w-3.5" />, () => {
+              if (ref.current) addLinkToEditor(ref.current, commit);
+            }, 'Add link')}
+            {showBullets &&
+              toolbarButton(<List className="h-3.5 w-3.5" />, () => {
+                document.execCommand('insertText', false, '• ');
+                commit();
+              }, 'Bullet')}
+            {(showBullets || showEnhance) && <div className="mx-0.5 h-4 w-px bg-gray-200" />}
+            {showEnhance && (
+              <>
+                {toolbarButton(
+                  enhancing ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span className="text-xs font-medium">Enhance</span>
+                    </>
+                  ),
+                  handleEnhance,
+                  'Enhance with AI',
+                  'text-violet-600 hover:bg-violet-50 hover:text-violet-700'
+                )}
+                {undoValue !== null &&
+                  toolbarButton(
+                    <>
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span className="text-xs font-medium">Undo</span>
+                    </>,
+                    handleUndo,
+                    'Undo AI enhance',
+                    'text-amber-600 hover:bg-amber-50 hover:text-amber-700'
+                  )}
+              </>
             )}
-            {undoValue !== null &&
-              toolbarButton(
-                <>
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span className="text-xs font-medium">Undo</span>
-                </>,
-                handleUndo,
-                'Undo AI enhance',
-                'text-amber-600 hover:bg-amber-50 hover:text-amber-700'
-              )}
           </motion.div>
         )}
       </AnimatePresence>

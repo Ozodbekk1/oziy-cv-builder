@@ -2,15 +2,15 @@ import { useState, useEffect } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown } from "lucide-react";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
 import { useDebounce } from "@/hooks/useDebounce";
-import { FieldErrors, UseFormRegister, UseFormSetValue } from "react-hook-form";
+import { Control, FieldErrors, UseFormSetValue } from "react-hook-form";
 import { FormValues } from "../types";
+import { RichTextFormField } from "./RichTextFormField";
 
 interface InstitutionInputProps {
-    register: UseFormRegister<FormValues>
+    control: Control<FormValues>
     setValue: UseFormSetValue<FormValues>
     errors: FieldErrors<FormValues>
     index: number
@@ -21,15 +21,11 @@ interface Institution {
     country: string;
 }
 
-export const InstituitionInputComponent = ({ setValue, errors, index }: InstitutionInputProps) => {
+export const InstituitionInputComponent = ({ control, setValue, errors, index }: InstitutionInputProps) => {
     const [open, setOpen] = useState(false);
     const [results, setResults] = useState<Institution[]>([]);
     const [query, setQuery] = useState("");
     const [loading, setLoading] = useState(false);
-    const [institution, setInstitution] = useState<string | null>(null);
-    const storedData = localStorage.getItem("resumeitnow_form_data");
-    const defaultInstitution = storedData ? JSON.parse(storedData)?.formData?.education?.[index]?.institution || "" : "";
-
     const debouncedQuery = useDebounce(query, 300);
 
     useEffect(() => {
@@ -57,45 +53,52 @@ export const InstituitionInputComponent = ({ setValue, errors, index }: Institut
     return (
         <div className="space-y-2">
             <Label>Institution</Label>
-            <Popover open={open} onOpenChange={setOpen}>
-                <PopoverTrigger asChild>
-                    <Button variant="outline" className="w-full justify-between">
-                        {institution ? institution : (defaultInstitution || "Select Institution")}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-full p-0 max-h-64 overflow-y-auto">
-                    <Command>
-                        <CommandInput
-                            placeholder="Search institution..."
-                            value={query}
-                            onValueChange={setQuery}
-                        />
-                        <CommandEmpty>
-                            {loading ? "Loading..." : "No results found"}
-                        </CommandEmpty>
-                        {!loading && results.length > 0 && (
-                            <CommandGroup>
-                                {results.map((u) => (
-                                    <CommandItem
-                                        key={`${u.name}-${u.country}`}
-                                        value={u.name}
-                                        onSelect={() => {
-                                            setInstitution(u.name);
-                                            setOpen(false);
-                                            setValue(`education.${index}.institution`, u.name, { shouldValidate: true });
-                                            setValue(`education.${index}.location`, u.country, { shouldValidate: true });
-                                        }}
-                                    >
-                                        {u.name} ({u.country})
-                                        <Check className={cn("ml-auto h-4 w-4", institution === u.name ? "opacity-100" : "opacity-0")} />
-                                    </CommandItem>
-                                ))}
-                            </CommandGroup>
-                        )}
-                    </Command>
-                </PopoverContent>
-            </Popover>
+            <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                    <RichTextFormField
+                        control={control}
+                        name={`education.${index}.institution`}
+                        placeholder="Institution name"
+                    />
+                </div>
+                <Popover open={open} onOpenChange={setOpen}>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline" type="button" className="shrink-0">
+                            Find
+                            <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-80 p-0 max-h-64 overflow-y-auto">
+                        <Command>
+                            <CommandInput
+                                placeholder="Search institution..."
+                                value={query}
+                                onValueChange={setQuery}
+                            />
+                            <CommandEmpty>
+                                {loading ? "Loading..." : "No results found"}
+                            </CommandEmpty>
+                            {!loading && results.length > 0 && (
+                                <CommandGroup>
+                                    {results.map((u) => (
+                                        <CommandItem
+                                            key={`${u.name}-${u.country}`}
+                                            value={u.name}
+                                            onSelect={() => {
+                                                setOpen(false);
+                                                setValue(`education.${index}.institution`, u.name, { shouldValidate: true });
+                                                setValue(`education.${index}.location`, u.country, { shouldValidate: true });
+                                            }}
+                                        >
+                                            {u.name} ({u.country})
+                                        </CommandItem>
+                                    ))}
+                                </CommandGroup>
+                            )}
+                        </Command>
+                    </PopoverContent>
+                </Popover>
+            </div>
             {errors.education?.[index]?.institution && (
                 <p className="text-destructive text-sm">
                     {errors.education[index]?.institution?.message}

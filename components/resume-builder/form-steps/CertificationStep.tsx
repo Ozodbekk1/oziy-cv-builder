@@ -1,14 +1,15 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import DatePickerComponent from "../components/DatePicker";
 
-import { UseFormRegister, FieldErrors, UseFieldArrayReturn } from "react-hook-form";
+import { Control, UseFormRegister, FieldErrors, UseFieldArrayReturn } from "react-hook-form";
 import { FormValues } from "../types";
+import { RichTextFormField } from "../components/RichTextFormField";
 
 interface CertificationsStepProps {
   register: UseFormRegister<FormValues>;
+  control: Control<FormValues>;
   errors: FieldErrors<FormValues>;
   fields: UseFieldArrayReturn<FormValues, "certifications">["fields"];
   append: UseFieldArrayReturn<FormValues, "certifications">["append"];
@@ -17,6 +18,7 @@ interface CertificationsStepProps {
 
 export const CertificationsStep = ({
   register,
+  control,
   errors,
   fields,
   append,
@@ -43,8 +45,10 @@ export const CertificationsStep = ({
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Certification Name</Label>
-              <Input
-                {...register(`certifications.${index}.certificationName`)}
+              <RichTextFormField
+                control={control}
+                name={`certifications.${index}.certificationName`}
+                placeholder="Certification name"
               />
               {errors.certifications?.[index]?.certificationName && (
                 <p className="text-destructive text-sm">
@@ -55,8 +59,10 @@ export const CertificationsStep = ({
 
             <div className="space-y-2">
               <Label>Issuing Organization</Label>
-              <Input
-                {...register(`certifications.${index}.issuingOrganization`)}
+              <RichTextFormField
+                control={control}
+                name={`certifications.${index}.issuingOrganization`}
+                placeholder="Issuing organization"
               />
               {errors.certifications?.[index]?.issuingOrganization && (
                 <p className="text-destructive text-sm">
